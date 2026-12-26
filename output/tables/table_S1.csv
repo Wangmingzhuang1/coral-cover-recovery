@@ -1,0 +1,8 @@
+﻿dataset,n_rows,n_reefs,start,end,notes
+LTMP Reef Master,144,144,1986,2025 (2026 ext.),144 independent LTMP reefs (6 NRM aggregates & 12 MMP-only reefs excluded); primary era comparisons use complete AIMS yrs 1986-2025
+Photo-transect (LTMP 9m),1462,92,1992-06-16,2025-05-25,"Fixed-site 9m photographic hard coral; aligned by strict AIMS yr (Jul-Jun); merged by exact survey date with benthic, juvenile, herbivores"
+Manta-tow (LTMP),2132,117,1985-03-06,2026-02-09,Reef-perimeter manta-tow hard coral; 209 intervals lacked five years of heat history. The full TWFE model excluded four more intervals from reefs with only one eligible observation each; 2026 partial yr excluded from era incidence
+COTS Manta-tow,2030,113,1983-05-05,2026-02-09,Crown-of-thorns starfish density (cots/tow); unobserved intervals tracked via explicit cots_missing indicator
+Juvenile Coral (LTMP 9m),916,92,2005-11-25,2025-05-25,"Juvenile (<5 cm) density per m2 settleable substrate (0% zeros, min 0.011 ind./m2)"
+Herbivorous Fish (Restricted),1349,92,1994-10-16,2025-05-25,Strictly restricted count_group only (excludes 2022+ expanded break)
+NOAA CoralTemp v3.1 Cross-Validation,655853,104,1985-04,2026-06,"Daily r=0.99756, median_abs_diff=0.0000; Monthly max r=0.99785"

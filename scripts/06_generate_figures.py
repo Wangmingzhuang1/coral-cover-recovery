@@ -6,7 +6,6 @@ import re
 import sys
 
 import cartopy.crs as ccrs
-import cartopy.feature as cfeature
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -106,12 +105,14 @@ def figure1():
     yr_agg = yr_agg[(yr_agg["count"] >= 10) & (yr_agg["aims_year"] <= 2025)].copy()
     se = yr_agg["std"] / np.sqrt(yr_agg["count"])
     ax_c.fill_between(yr_agg["aims_year"], yr_agg["mean"] - 1.96 * se, yr_agg["mean"] + 1.96 * se, color=PALETTE["vermilion"], alpha=0.18, lw=0)
-    ax_c.plot(yr_agg["aims_year"], yr_agg["mean"], color=PALETTE["vermilion"], lw=1.45, label="Photo 9 m reef-slope (92 reefs, ±95% CI)")
+    ax_c.plot(yr_agg["aims_year"], yr_agg["mean"], color=PALETTE["vermilion"], lw=1.45, label="Photo 9 m reef slope (92 reefs, ±95% CI)")
     ax_c.axvspan(2020, 2024, color=PALETTE["teal"], alpha=0.10, zorder=0)
+    y24 = float(yr_agg[yr_agg["aims_year"] == 2024]["mean"].iloc[0])
+    y25 = float(yr_agg[yr_agg["aims_year"] == 2025]["mean"].iloc[0])
     ax_c.annotate(
         "2024–25 decline",
-        xy=(2025, float(yr_agg[yr_agg["aims_year"] == 2025]["mean"].iloc[0])),
-        xytext=(2019.0, 17.0),
+        xy=(2024.55, 0.5 * (y24 + y25)),
+        xytext=(2019.2, 16.5),
         arrowprops=dict(arrowstyle="->", lw=0.75, color="#333333"),
         fontsize=6.3,
         ha="center",
@@ -120,9 +121,9 @@ def figure1():
     ax_c.set_ylim(10, 42)
     ax_c.set_xticks([1992, 2000, 2008, 2016, 2024])
     ax_c.set_xlabel("AIMS ecological year")
-    ax_c.set_ylabel("Hard-coral cover (%)")
+    ax_c.set_ylabel("Hard coral cover (%)")
     ax_c.legend(frameon=False, fontsize=5.8, loc="upper left")
-    panel_label(ax_c, "D", "Hard-coral cover (92 reefs)")
+    panel_label(ax_c, "D", "Hard coral cover (92 reefs)")
 
     # Panel D: Re-exposure jump (3-yr and 5-yr) + Mean revisit interval contraction
     ax_d = fig.add_subplot(grid[1, 1])
@@ -159,7 +160,7 @@ def figure1():
     ax_d.text(
         0.99,
         1.03,
-        f"Mean interval (yr)\nAny acute  {ri_any_e:.2f} → {ri_any_l:.2f}\nSevere only  {ri_sev_e:.2f} → {ri_sev_l:.2f}",
+        f"Mean interval (yr)\nAny acute  {ri_any_e:.2f} → {ri_any_l:.2f}\nSevere only  {ri_sev_e:.2f} → {ri_sev_l:.2f}\n(Bars: unpaired eligible reefs)",
         transform=ax_d.transAxes,
         fontsize=7.0,
         va="top",
@@ -200,7 +201,7 @@ def figure1():
     note_t.set_fontsize(6.2)
     note_t.set_horizontalalignment("right")
     note_t.set_bbox(None)
-    fd.set_ylim(0, 134)
+    fd.set_ylim(0, 146)
     fd.yaxis.set_major_locator(FixedLocator(range(0, 101, 20)))
     export_figure(fig, "figure_01", src)
 
@@ -278,16 +279,40 @@ def figure2():
     sub_ref["lbl"] = sub_ref["comp_short"] + "\n" + sub_ref["time_yr"].astype(int).astype(str) + "-yr"
     x = np.arange(len(sub_ref))
     w = 0.20
-    ax_c.bar(x - 1.5 * w, sub_ref["ret_early"] * 100, width=w, color=PALETTE["navy"], edgecolor=PALETTE["navy"], lw=0.6, label="1986–2015: Returned")
+    def _ci_yerr(est, lo, hi):
+        lo_err = np.maximum(0.0, (est - lo) * 100.0)
+        hi_err = np.maximum(0.0, (hi - est) * 100.0)
+        return [lo_err, hi_err]
+    ax_c.bar(
+        x - 1.5 * w, sub_ref["ret_early"] * 100, width=w, color=PALETTE["navy"], edgecolor=PALETTE["navy"], lw=0.6,
+        label="1986–2015: Returned",
+        yerr=_ci_yerr(sub_ref["ret_early"], sub_ref["ret_early_low"], sub_ref["ret_early_high"]),
+        error_kw=dict(lw=0.75, capsize=1.8, ecolor="#1a1a1a"),
+    )
     ax_c.bar(x - 0.5 * w, sub_ref["ret_late"] * 100, width=w, color=PALETTE["vermilion"], edgecolor=PALETTE["vermilion"], lw=0.6, label="2016–2025: Returned")
-    ax_c.bar(x + 0.5 * w, sub_ref["trn_early"] * 100, width=w, color="#D4DCE8", edgecolor=PALETTE["navy"], hatch="////", lw=0.6, label="1986–2015: Interrupted")
-    ax_c.bar(x + 1.5 * w, sub_ref["trn_late"] * 100, width=w, color="#F9DDD0", edgecolor=PALETTE["vermilion"], hatch="////", lw=0.6, label="2016–2025: Interrupted")
+    ax_c.bar(
+        x + 0.5 * w, sub_ref["trn_early"] * 100, width=w, color="#D4DCE8", edgecolor=PALETTE["navy"], hatch="////", lw=0.6,
+        label="1986–2015: Interrupted",
+        yerr=_ci_yerr(sub_ref["trn_early"], sub_ref["trn_early_low"], sub_ref["trn_early_high"]),
+        error_kw=dict(lw=0.75, capsize=1.8, ecolor="#1a1a1a"),
+    )
+    trn_late_yerr = _ci_yerr(sub_ref["trn_late"], sub_ref["trn_late_low"], sub_ref["trn_late_high"])
+    ax_c.bar(
+        x + 1.5 * w, sub_ref["trn_late"] * 100, width=w, color="#F9DDD0", edgecolor=PALETTE["vermilion"], hatch="////", lw=0.6,
+        label="2016–2025: Interrupted",
+        yerr=trn_late_yerr,
+        error_kw=dict(lw=0.75, capsize=1.8, ecolor="#1a1a1a"),
+    )
     for gi in range(len(sub_ref)):
-        for field, xoffset, col in [("ret_early", -1.5, PALETTE["navy"]), ("ret_late", -0.5, PALETTE["vermilion"])]:
+        for field, hi_field, xoffset, col in [
+            ("ret_early", "ret_early_high", -1.5, PALETTE["navy"]),
+            ("ret_late", "ret_late_high", -0.5, PALETTE["vermilion"]),
+        ]:
             yval = 100 * float(sub_ref.iloc[gi][field])
-            ax_c.annotate(f"{yval:.1f}%", (x[gi] + xoffset * w, yval), xytext=(0, 3), textcoords="offset points", ha="center", color=col, fontsize=6.1, weight="bold")
+            ytop = max(yval, 100 * float(sub_ref.iloc[gi][hi_field]))
+            ax_c.annotate(f"{yval:.1f}%", (x[gi] + xoffset * w, ytop), xytext=(0, 3), textcoords="offset points", ha="center", color=col, fontsize=6.0, weight="bold")
     ax_c.set_xticks(x, sub_ref["lbl"], fontsize=7.0)
-    ax_c.set_ylim(0, 105)
+    ax_c.set_ylim(0, 108)
     ax_c.set_yticks(np.arange(0, 101, 20))
     ax_c.set_ylabel("Cumulative incidence (%)")
     ax_c.legend(frameon=False, fontsize=5.4, ncol=4, loc="upper left")
@@ -318,12 +343,60 @@ def figure2():
             txt.set_bbox(None)
     export_figure(fig, "figure_02", src_out)
 
+def figure3_annual_input():
+    """Keep only the annual model-cell values used for the Fig. 3D frequency check."""
+    from data_sources import RAW
+    full = RAW / "cmip6_global_reef_annual.csv.gz"
+    subset = PROCESSED / "figure_03_dhw_annual.csv.gz"
+    columns = ["model", "ssp", "year", "cell_id", "dhw_eq"]
+    # Full pipeline refreshes the portable subset. An extracted archive needs only the subset.
+    df = pd.read_csv(full if full.exists() else subset, usecols=columns)
+    keep = ((df.ssp == "historical") & df.year.between(1986, 2014)) | (
+        (df.ssp == "ssp245") & df.year.between(2015, 2100)
+    )
+    annual = df.loc[keep, columns].copy()
+    if annual.isna().any().any() or annual.duplicated(["model", "year", "cell_id"]).any():
+        raise ValueError("Missing or duplicate model-year-cell values for Fig. 3D")
+    if full.exists():
+        subset.parent.mkdir(parents=True, exist_ok=True)
+        annual.to_csv(subset, index=False, lineterminator="\n",
+                      compression={"method": "gzip", "mtime": 0})
+    return annual
+
+
 def figure3():
     """Act 4: 21st-century global Psi < 1 imbalance, rolling 4-yr recovery opportunity, ASB detection lag & threshold spectrum."""
     cell_df = pd.read_csv(AUDIT / "cmip6_global_cell_summary.csv")
     cm_ts = pd.read_csv(PROCESSED / "cmip6_window_closure.csv")
     s10 = pd.read_csv(TABLES / "table_S10.csv")
-    s9 = pd.read_csv(TABLES / "table_S5.csv")
+    cross_df = pd.read_csv(AUDIT / "cmip6_model_crossing_years.csv")
+    # Compute 1-in-5 yr (lambda_8 >= 0.20 yr^-1) global crossing directly from calibrated annual CMIP6 records
+    import run_cmip6_projection as rcp
+    cal_df = pd.read_csv(AUDIT / "cmip6_calibration_check.csv")
+    cal_t8 = {r["model"]: float(r["t8_dhw_eq"]) for _, r in cal_df.iterrows() if str(r["check_type"]).startswith("Per-ESM")}
+    cm_ann = figure3_annual_input()
+    if set(cm_ann.model) != set(cal_t8) or not np.isfinite(list(cal_t8.values())).all():
+        raise ValueError("Fig. 3D model IDs and calibration thresholds do not match")
+    cm_ann["h8"] = (cm_ann["dhw_eq"] >= cm_ann["model"].map(cal_t8)).astype(float)
+    yrs_1in5 = []
+    for mdl in sorted(cal_t8):
+        sub_m = cm_ann[cm_ann["model"] == mdl]
+        piv8 = sub_m.pivot(index="year", columns="cell_id", values="h8").sort_index()
+        yrs_m = piv8.index.to_numpy(dtype=int)
+        if piv8.isna().any().any() or not np.array_equal(yrs_m, np.arange(1986, 2101)):
+            raise ValueError(f"Incomplete model-cell series for {mdl}")
+        p8_m = rcp.causal_gaussian_smooth_matrix(yrs_m, piv8.to_numpy(dtype=float), sigma=5.0)
+        idx_m = np.where((yrs_m >= 2015) & (yrs_m <= 2100))[0]
+        sh_m = (p8_m[idx_m] >= 0.20).mean(axis=1)
+        yrs_1in5.append(rcp.first_cross_year(yrs_m[idx_m], sh_m, 0.50))
+    arr_1in5 = np.asarray(yrs_1in5, dtype=float)
+    paired = cross_df.loc[(cross_df["basin"] == "Global (All Reefs)") &
+                          (cross_df["ssp"] == "SSP2-4.5")].set_index("model")
+    audit = paired.loc[sorted(cal_t8), ["yr50_sev_fast_close"]].copy()
+    audit["yr50_sev_1in5"] = arr_1in5
+    audit["lead_before_fast_yr"] = audit.yr50_sev_fast_close - audit.yr50_sev_1in5
+    audit.to_csv(AUDIT / "figure_03_1in5_by_model.csv", float_format="%.15g")
+    yr_1in5_med, yr_1in5_lo, yr_1in5_hi = float(np.median(arr_1in5)), float(np.quantile(arr_1in5, 0.25)), float(np.quantile(arr_1in5, 0.75))
 
     fig = plt.figure(figsize=(8.3, 7.65))
     fig.subplots_adjust(left=0.12, right=0.965, bottom=0.08, top=0.935, wspace=0.70, hspace=0.54)
@@ -333,7 +406,11 @@ def figure3():
     ax_a = fig.add_subplot(grid[0, :], projection=ccrs.PlateCarree(central_longitude=160))
     ax_a.set_facecolor("#eef5f8")
     ax_a.set_extent([-175, 176, -35, 38], crs=ccrs.PlateCarree(central_longitude=160))
-    ax_a.add_feature(cfeature.LAND, facecolor="#e7ebe3", edgecolor="#6e6e6e", linewidth=0.35, zorder=1)
+    # Use the same Natural Earth 1:110 million land layer offline, without a Cartopy cache.
+    from cartopy.io.shapereader import Reader
+    land = ROOT / "data/cartopy/shapefiles/natural_earth/physical/ne_110m_land.shp"
+    ax_a.add_geometries(Reader(land).geometries(), ccrs.PlateCarree(),
+                        facecolor="#e7ebe3", edgecolor="#6e6e6e", linewidth=0.35, zorder=1)
     c245 = cell_df[cell_df["ssp"] == "SSP2-4.5"].copy()
     open_c = c245[c245["yr_sev_fast_close_med"].isna()]
     clos_c = c245[c245["yr_sev_fast_close_med"].notna()]
@@ -353,7 +430,7 @@ def figure3():
         zorder=4,
     )
     cb_a = fig.colorbar(sc_a, ax=ax_a, orientation="horizontal", pad=0.09, fraction=0.065, aspect=48)
-    cb_a.set_label("Median first year with a severe heat-exposure interval < 4.09 yr", fontsize=6.0)
+    cb_a.set_label("Median first year with severe heat interval < 4.09 yr", fontsize=6.0)
     cb_a.ax.tick_params(labelsize=5.8)
     gl_a = ax_a.gridlines(draw_labels=True, linewidth=0.3, color="#b0bec5", alpha=0.55, linestyle=":", xlocs=[60, 120, 180, -120, -60], ylocs=[-30, 0, 30])
     gl_a.top_labels = False
@@ -385,9 +462,9 @@ def figure3():
     ax_b.set_xlim(2015, 2100)
     ax_b.set_ylim(0, 105)
     ax_b.set_xlabel("Projection year")
-    ax_b.set_ylabel("Reef-cell share or window probability (%)")
+    ax_b.set_ylabel("Reef cell share or window probability (%)")
     ax_b.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none", fontsize=4.8, loc="center right", bbox_to_anchor=(0.99, 0.30))
-    panel_label(ax_b, "C", "Recovery opportunity through 2100")
+    panel_label(ax_b, "C", "Recovery opportunity through 2100", x_offset_pt=-22.0, y_offset_pt=12.0)
 
     # Panel C: Multi-Basin SSP2-4.5 Milestones (Struct Lock -> Fast Close -> Near-Annual p8 >= 0.80)
     ax_c = fig.add_subplot(grid[1, :])
@@ -422,19 +499,25 @@ def figure3():
         if np.isfinite(y_lock):
             ax_c.plot(y_lock, yi, "s", color=PALETTE["gold"], mec="#222222", mew=0.4, ms=4.7, zorder=4, label=r"Slow ($\mathrm{RI}_{8}$ < 10 yr)" if yi == yc[0] else "")
         if np.isfinite(y_fast):
-            ax_c.plot(y_fast, yi, "o", color=PALETTE["vermilion"], mec="#222222", mew=0.4, ms=4.9, zorder=5, label="Fast-recovery (4.09 yr)" if yi == yc[0] else "")
+            ax_c.plot(y_fast, yi, "o", color=PALETTE["vermilion"], mec="#222222", mew=0.4, ms=4.9, zorder=5, label="Fast return (4.09 yr)" if yi == yc[0] else "")
         if np.isfinite(y_asb):
-            ax_c.plot(y_asb, yi, "^", color=PALETTE["navy"], mec="#222222", mew=0.4, ms=4.9, zorder=4, label="Near-ann. (λ₈≥0.8)" if yi == yc[0] else "")
+            ax_c.plot(y_asb, yi, "^", color=PALETTE["navy"], mec="#222222", mew=0.4, ms=4.9, zorder=4, label="Near-annual (λ₈ ≥ 0.80)" if yi == yc[0] else "")
             if np.isfinite(lead_med):
-                lead_txt = f"+{lead_med:.1f}y" if (lead_med % 1) != 0 else f"+{lead_med:.0f}y"
                 if bk == "Global (All Reefs)":
                     y_fast_lbl = f"{y_fast:.1f}".rstrip("0").rstrip(".")
                     y_asb_lbl = f"{y_asb:.1f}".rstrip("0").rstrip(".")
                     ax_c.annotate(y_fast_lbl, (y_fast, yi), xytext=(0, 7), textcoords="offset points", ha="center", va="bottom", fontsize=7.1, color=PALETTE["crimson"], weight="bold")
                     ax_c.annotate(y_asb_lbl, (y_asb, yi), xytext=(0, 7), textcoords="offset points", ha="center", va="bottom", fontsize=7.1, color=PALETTE["navy"], weight="bold")
-                lead_row = s245[(s245["basin"] == bk) & (s245["metric"] == "Lead Time of Fast Closure Over Near-Annual Severe Heat Exposure (yr)")].iloc[0]
+                # Check whether either central rank of the 8 sorted model leads is right-censored
+                g_m = cross_df[(cross_df["scale"] == "Global_CMIP6_1deg") & (cross_df["ssp"] == "SSP2-4.5") & (cross_df["basin"] == bk)]
+                lead_pairs = sorted(
+                    (((2101.0 - float(r["yr50_sev_fast_close"])) if pd.isna(r["yr50_asb"]) else (float(r["yr50_asb"]) - float(r["yr50_sev_fast_close"])), pd.isna(r["yr50_asb"]))
+                     for _, r in g_m.iterrows()),
+                    key=lambda x: x[0],
+                )
+                mid_censored = len(lead_pairs) == 8 and (lead_pairs[3][1] or lead_pairs[4][1])
                 lead_val_str = f"{lead_med:g}"
-                lead_txt = f"≥{lead_val_str} yr" if "cens>=" in str(lead_row["note"]) else f"{lead_val_str} yr"
+                lead_txt = f"≥{lead_val_str} yr" if mid_censored else f"{lead_val_str} yr"
                 ax_c.text(2107, yi, lead_txt, va="center", ha="right", fontsize=7 if yi == yc[0] else 6, color=PALETTE["navy"], fontweight="bold")
         elif np.isfinite(y_fast):
             ax_c.plot(2100.0, yi, ">", color=PALETTE["navy"], ms=4.5, zorder=4)
@@ -447,35 +530,35 @@ def figure3():
     ax_c.legend(frameon=False, fontsize=6.5, loc="upper center", ncol=3, columnspacing=0.45, handletextpad=0.22)
     panel_label(ax_c, "B", "Recovery imbalance precedes near-annual exposure (SSP2-4.5)")
 
-    # Panel D: Global SSP2-4.5 Recovery-Duration Sensitivity Spectrum (3.0 - 10.0 yr vs ASB)
+    # Panel D: Global SSP2-4.5 Recovery-Duration & Physical Exposure Threshold Spectrum
     ax_d = fig.add_subplot(grid[2, 1])
     spec_rows = [
-        ("50% Reefs Severe Bleaching Structural Lockout Year (RI_8 < 10.0 yr)", "Slow struct. (10.0 yr)", PALETTE["gold"]),
-        ("50% Reefs Severe Bleaching 8-Yr Recovery Closure Year (RI_8 < 8.0 yr)", "Slow recovery (8.0 yr)", PALETTE["gold"]),
-        ("50% Reefs Severe Bleaching Full-Cycle Closure Year (RI_8 < 6.23 yr)", "All-returns med. (6.23 yr)", PALETTE["vermilion"]),
-        ("50% Reefs Severe Bleaching Fast Closure Year (RI_8 < 4.09 yr)", "Fast-recovery (4.09 yr)", PALETTE["crimson"]),
-        ("50% Reefs Severe Bleaching 3-Yr Reproductive Window Closure Year (RI_8 < 3.0 yr)", "Reprod. window (3.0 yr)", PALETTE["blue"]),
-        ("50% Reefs High-Frequency 2-in-5-Yr Severe Heat Year (lambda_8 >= 0.40 yr^-1)", "2-in-5 yr (λ₈ ≥ 0.40)", PALETTE["slate"]),
-        ("50% Reefs Near-Annual Severe Heat Exposure Year (lambda_8 >= 0.80 yr^-1)", "Near-annual (λ₈ ≥ 0.80)", PALETTE["navy"]),
+        ("50% Reefs Severe Bleaching Structural Lockout Year (RI_8 < 10.0 yr)", "Slow structural (10.0 yr)", PALETTE["gold"], "o"),
+        ("50% Reefs Severe Bleaching 8-Yr Recovery Closure Year (RI_8 < 8.0 yr)", "Slow recovery (8.0 yr)", PALETTE["gold"], "o"),
+        ("50% Reefs Severe Bleaching Full-Cycle Closure Year (RI_8 < 6.23 yr)", "All returns (6.23 yr)", PALETTE["vermilion"], "o"),
+        ("__1IN5__", "1-in-5 yr (λ₈ ≥ 0.20)", PALETTE["slate"], "D"),
+        ("50% Reefs Severe Bleaching Fast Closure Year (RI_8 < 4.09 yr)", "Fast return (4.09 yr)", PALETTE["crimson"], "o"),
+        ("50% Reefs Severe Bleaching 3-Yr Reproductive Window Closure Year (RI_8 < 3.0 yr)", "Fast sensitivity (3.0 yr)", PALETTE["blue"], "o"),
+        ("50% Reefs High-Frequency 2-in-5-Yr Severe Heat Year (lambda_8 >= 0.40 yr^-1)", "2-in-5 yr (λ₈ ≥ 0.40)", PALETTE["slate"], "D"),
+        ("50% Reefs Near-Annual Severe Heat Exposure Year (lambda_8 >= 0.80 yr^-1)", "Near-annual (λ₈ ≥ 0.80)", PALETTE["navy"], "^"),
     ]
     yd2 = np.arange(len(spec_rows))[::-1]
-    for yi, (mname, lbl, col) in zip(yd2, spec_rows):
-        med, lo, hi = _s10_yr("Global (All Reefs)", mname)
+    for yi, (mname, lbl, col, mk) in zip(yd2, spec_rows):
+        if mname == "__1IN5__":
+            med, lo, hi = yr_1in5_med, yr_1in5_lo, yr_1in5_hi
+        else:
+            med, lo, hi = _s10_yr("Global (All Reefs)", mname)
         if np.isfinite(med):
-            ax_d.errorbar(med, yi, xerr=[[med - lo], [hi - med]], fmt="o", color=col, ms=4.8, capsize=2.2, lw=1.4)
+            ax_d.errorbar(med, yi, xerr=[[med - lo], [hi - med]], fmt=mk, color=col, ms=4.5, capsize=2.0, lw=1.35)
             ax_d.text(hi + 1.5, yi, f"{med:.1f}".rstrip("0").rstrip("."), va="center", fontsize=5.5, color=col, fontweight="bold")
-    # Highlight where Walker global basin doubling times (2.94-3.78 yr) fall
-    w_sub = s9[(s9["section"] == "Global Empirical Recovery Benchmark") & (s9["basin"] != "Walker GBR Trajectories") & (~s9["basin"].str.startswith("Global"))]["secondary"]
-    ax_d.axhspan(1.75, 3.25, color=PALETTE["teal"], alpha=0.08, zorder=0)
-    ax_d.text(2098, 2.5, f"Walker global basins\nlow-cover doubling: {w_sub.min():.1f}–{w_sub.max():.1f} yr", ha="right", va="center", fontsize=5.1, color=PALETTE["teal"],
-              bbox=dict(boxstyle="round,pad=0.18", fc="white", ec=PALETTE["teal"], lw=0.4, alpha=0.9))
-    ax_d.set_yticks(yd2, [lbl for _, lbl, _ in spec_rows], fontsize=5.8)
+    ax_d.set_yticks(yd2, [lbl for _, lbl, _, _ in spec_rows], fontsize=5.8)
     ax_d.set_xlim(2020, 2102)
     ax_d.set_ylim(-0.6, len(spec_rows) - 0.3)
     ax_d.set_xlabel("50% global crossing year (SSP2-4.5)")
-    panel_label(ax_d, "D", "Recovery-threshold sensitivity (SSP2-4.5)")
+    panel_label(ax_d, "D", "Recovery and exposure thresholds (SSP2-4.5)", x_offset_pt=-22.0, y_offset_pt=12.0)
 
-    src_out = pd.concat([cell_df.assign(record_type="cell_map"), s10[s10["scale"] == "Global_CMIP6_1deg"].assign(record_type="global_summary"), gl_ts.assign(record_type="global_timeseries"), w_sub.to_frame().assign(record_type="basin_doubling")], ignore_index=True)
+    one_in_five_df = pd.DataFrame([dict(scale="Global_CMIP6_1deg", basin="Global (All Reefs)", ssp="SSP2-4.5", metric="50% Reefs 1-in-5-Yr Severe Heat Year (lambda_8 >= 0.20 yr^-1)", n_models=len(arr_1in5), median=yr_1in5_med, iqr_low=yr_1in5_lo, iqr_high=yr_1in5_hi, record_type="global_summary")])
+    src_out = pd.concat([cell_df.assign(record_type="cell_map"), s10[s10["scale"] == "Global_CMIP6_1deg"].assign(record_type="global_summary"), one_in_five_df, gl_ts.assign(record_type="global_timeseries")], ignore_index=True)
     fig.canvas.draw()
     fa, ac, fb, fc_ax, fd = fig.axes
     axes_at(fa, [.145, .714, .820, .227])
@@ -532,7 +615,7 @@ def figure4():
     )
     ax_a.axhline(0, color=PALETTE["gray"], lw=0.7, ls="--")
     ax_a.set_ylim(-21, 78)
-    ax_a.set_xlabel("Pre-interval hard-coral cover (%)")
+    ax_a.set_xlabel("Pre-interval hard coral cover (%)")
     ax_a.set_ylabel("Absolute cover loss (p.p.)")
     ax_a.legend(frameon=False, fontsize=5.7, loc="upper left")
     cb = fig.colorbar(sc, ax=ax_a, pad=0.02, fraction=0.045)
@@ -634,7 +717,11 @@ def figure4():
         ax_d.barh(yd + offset, values, height=h_b * 0.90, color=color, label=label_d)
         for y, value in zip(yd, values):
             ax_d.text(value + 1.3, y + offset, f"{value:.1f}", va="center", fontsize=5.9, color="#222222")
-    ax_d.set_yticks(yd, [lbl for _, lbl in basins_d], fontsize=6.2)
+    basin_ylabels = []
+    for key, lbl in basins_d:
+        n_iv = int(sub_b9.loc[sub_b9["basin"] == key, "n_obs"].iloc[0])
+        basin_ylabels.append(f"{lbl}\n(n = {n_iv:,})")
+    ax_d.set_yticks(yd, basin_ylabels, fontsize=5.8)
     ax_d.set_xlim(0, 108)
     ax_d.set_ylim(-0.55, len(basins_d) + 1.05)
     ax_d.set_xlabel("Share of reef intervals / declines (%)")
@@ -717,12 +804,14 @@ def figure5():
     ]
     yb = np.arange(len(ps_items))[::-1]
     ax_b.axvline(0, ls=":", color="#333333", lw=0.85)
-    for yi, (ikey, _, col) in zip(yb, ps_items):
+    ps_ylabels = []
+    for yi, (ikey, lbl, col) in zip(yb, ps_items):
         r = ps[ps["item"] == ikey].iloc[0]
         ax_b.barh(yi, r["estimate"], height=0.52, color=col, alpha=0.88,
                   xerr=[[r["estimate"] - r["ci_low"]], [r["ci_high"] - r["estimate"]]],
                   error_kw=dict(lw=0.9, capsize=2))
-    ax_b.set_yticks(yb, [lbl for _, lbl, _ in ps_items], fontsize=6.5)
+        ps_ylabels.append(f"{lbl}\n(n = {int(r['n_reefs'])})")
+    ax_b.set_yticks(yb, ps_ylabels, fontsize=6.2)
     ax_b.set_xlabel("Paired shift vs early reference (p.p.)")
     panel_label(ax_b, "B", "Composition shifts as cover returns")
 
@@ -865,14 +954,14 @@ def si_figures() -> None:
     ax4[0, 0].plot([0, mx4], [0, mx4], ls=":", color="#333333", lw=0.9)
     r_yr = both_yr["hc_photo"].corr(both_yr["hc_manta"])
     ax4[0, 0].text(0.97, 0.05, f"r = {r_yr:.3f}\nn = {len(both_yr)} reef-yr\n(65 shared reefs)", transform=ax4[0, 0].transAxes, ha="right", va="bottom", fontsize=5.6, bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=PALETTE["gray"], lw=0.4))
-    ax4[0, 0].set_xlabel("Manta-tow hard-coral cover (%)")
-    ax4[0, 0].set_ylabel("Photo 9 m hard-coral cover (%)")
+    ax4[0, 0].set_xlabel("Manta-tow hard coral cover (%)")
+    ax4[0, 0].set_ylabel("Photo 9 m hard coral cover (%)")
     ax4[0, 0].legend(frameon=False, fontsize=5.4, loc="upper left")
     panel_label(ax4[0, 0], "A", "Non-stationary protocol offset (65 shared reefs)")
 
     for df_s, col_s, ls_s, lbl_s in [
         (manta_s, PALETTE["navy"], "-", "Manta perimeter (117 reefs, 1986–2026)"),
-        (photo_s[photo_s["aims_year"] <= 2025], PALETTE["vermilion"], "--", "Photo 9 m reef-slope (92 reefs, 1993–2025)"),
+        (photo_s[photo_s["aims_year"] <= 2025], PALETTE["vermilion"], "--", "Photo 9 m reef slope (92 reefs, 1993–2025)"),
     ]:
         ya = df_s.groupby("aims_year")["hc"].agg(["count", "mean", "std"]).reset_index()
         ya = ya[ya["count"] >= 10]
@@ -886,7 +975,7 @@ def si_figures() -> None:
     ax4[0, 1].set_xlim(1985.5, 2026.5)
     ax4[0, 1].set_ylim(10, 42)
     ax4[0, 1].set_xlabel("AIMS ecological year")
-    ax4[0, 1].set_ylabel("Hard-coral cover (%)")
+    ax4[0, 1].set_ylabel("Hard coral cover (%)")
     ax4[0, 1].legend(frameon=False, fontsize=5.5, loc="upper left")
     panel_label(ax4[0, 1], "B", "Broad-scale Manta trajectory (1986–2026 ext.)")
 
@@ -1348,7 +1437,7 @@ def si_figures() -> None:
     ax2.text(0.97, 0.05, "Excl. HC ≥ 55% (n=58):\nAcr×DHW P = 0.096 (t₅₃)", transform=ax2.transAxes, ha="right", va="bottom", fontsize=5.5,
              bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=PALETTE["gray"], lw=0.4, alpha=0.92))
     ax2.set_xlabel("Initial Acropora cover in 2024 (%)")
-    ax2.set_ylabel("2024–2025 hard-coral loss (p.p.)")
+    ax2.set_ylabel("2024–2025 hard coral loss (p.p.)")
     ax2.legend(frameon=False, fontsize=6.0, loc="upper left")
     panel_label(ax2, "B", "2024–2025 high-cover sensitivity")
 
@@ -1393,7 +1482,7 @@ def main() -> None:
                 dispatch[t]()
             else:
                 raise ValueError(f"Unknown figure target {t!r}; expected one of {sorted(dispatch)}")
-    print("Generated finalized Scheme A Main (Figs. 1-5) and SI (Figs. S1-S5) figures in output/figures/.")
+    print("Generated figure targets in output/figures/:", ", ".join(targets or dispatch.keys()))
 
 
 if __name__ == "__main__":

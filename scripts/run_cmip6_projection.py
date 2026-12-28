@@ -824,7 +824,13 @@ def summarize_ensemble(cross_df: pd.DataFrame, cal_df: pd.DataFrame) -> pd.DataF
                     med, q25, q75, n_hit = agg_med_iqr(grp, col)
                     exact_paired = (grp[ref_col] - grp[base_col]).dropna()
                     sec_pct = float(n_hit / n_mod * 100.0)
-                    note_str = f"n_closed={n_hit}/{n_mod}, n_ref={n_asb}/{n_mod}; exact_paired_med={exact_paired.median():.1f}yr" + (
+                    n_uncens = int(len(exact_paired))
+                    med_lbl = (
+                        f"uncensored_{n_uncens}model_med={exact_paired.median():.1f}yr"
+                        if n_asb < n_hit
+                        else f"paired_med={exact_paired.median():.1f}yr"
+                    )
+                    note_str = f"n_closed={n_hit}/{n_mod}, n_ref={n_asb}/{n_mod}; {med_lbl}" + (
                         "; cens>=2101" if n_asb < n_hit else ""
                     )
             else:

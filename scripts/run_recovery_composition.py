@@ -34,17 +34,11 @@ from model_core import (
 )
 
 
-def build_table_s5(
-    photo: pd.DataFrame,
-    photo_iv: pd.DataFrame,
-    manta: pd.DataFrame,
-    bg: pd.DataFrame,
-    dhw_by_reef: dict,
-    storms_by_reef: dict,
-    cots_by_reef: dict,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def taxon_contributions(photo_iv: pd.DataFrame, common: bool = False) -> list[dict]:
+    """Use identical exposure filters, reef bootstrap and seeds for both Fig. 5A samples."""
     rows = []
-
+    if common:
+        photo_iv = photo_iv.dropna(subset=["d" + t.lower() for t in TAXA_6])
     # 1. 6 大类群在无扰动恢复期 vs 重度热浪损失期的贡献占比
     rec_iv = photo_iv[
         (photo_iv["max_dhw"] < 4.0)
@@ -76,6 +70,38 @@ def build_table_s5(
                 p=np.nan,
             )
         )
+        if common:
+            rows[-1]["secondary_n_reefs"] = b_loss["n_reefs"]
+    return rows
+
+
+def export_taxon_check(photo_iv: pd.DataFrame) -> list[dict]:
+    """Write the matched-interval check without altering the primary Table S6a schema."""
+    primary = taxon_contributions(photo_iv)
+    common = pd.DataFrame(taxon_contributions(photo_iv, common=True))
+    common = common.rename(columns={
+        "item": "taxon", "n_obs": "gain_intervals", "n_reefs": "gain_reefs",
+        "estimate": "gain_pct", "ci_low": "gain_ci_low", "ci_high": "gain_ci_high",
+        "secondary_n": "loss_intervals", "secondary_n_reefs": "loss_reefs",
+        "secondary_est": "loss_pct", "secondary_ci_low": "loss_ci_low",
+        "secondary_ci_high": "loss_ci_high",
+    })
+    fields = ["taxon", "gain_intervals", "gain_reefs", "gain_pct", "gain_ci_low", "gain_ci_high",
+              "loss_intervals", "loss_reefs", "loss_pct", "loss_ci_low", "loss_ci_high"]
+    save(common[fields], AUDIT / "taxon_contributions_common.csv")
+    return primary
+
+
+def build_table_s5(
+    photo: pd.DataFrame,
+    photo_iv: pd.DataFrame,
+    manta: pd.DataFrame,
+    bg: pd.DataFrame,
+    dhw_by_reef: dict,
+    storms_by_reef: dict,
+    cots_by_reef: dict,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    rows = export_taxon_check(photo_iv)
 
     # 2. 年代际底栖格局与植食鱼变迁（严格使用 aims_year，Reef FE 线性年代检验）
     p = photo[photo["aims_year"] <= 2025].copy()
@@ -1723,6 +1749,22 @@ def build_table_s8(photo_iv: pd.DataFrame, manta_iv: pd.DataFrame, rec_photo: pd
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    import argparse
+    parser = argparse.ArgumentParser(description="Run the recovery and composition analyses.")
+    parser.add_argument("--taxon-check", action="store_true",
+                        help="Reproduce Fig. 5A and the six-group check from archived intervals.")
+    if parser.parse_args().taxon_check:
+        intervals = pd.read_csv(PROCESSED / "photo_intervals.csv")
+        primary = pd.DataFrame(export_taxon_check(intervals))
+        ref = pd.read_csv(TABLES / "table_S6.csv")
+        ref = ref.loc[ref.section == "Taxon Gain vs Loss Contribution"].set_index("item")
+        fields = ["n_obs", "n_reefs", "estimate", "ci_low", "ci_high",
+                  "secondary_n", "secondary_est", "secondary_ci_low", "secondary_ci_high"]
+        np.testing.assert_allclose(primary[fields].to_numpy(),
+                                   ref.loc[primary.item, fields].to_numpy(), rtol=1e-9, atol=1e-9)
+        print("Primary estimates match Table S6a. All six taxa, common intervals:")
+        print(pd.read_csv(AUDIT / "taxon_contributions_common.csv").round(3).to_string(index=False))
+        return
     photo = load_photo_surveys()
     manta = pd.read_csv(PROCESSED / "manta_surveys.csv", parse_dates=["survey_dt"])
     cots = load_cots_surveys()
